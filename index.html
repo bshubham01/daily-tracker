@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Grind Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap');
+:root{
+  --bg0:#0a0a0f;--bg1:#12121a;--bg2:#1a1a2e;--bg2h:#1f1f35;
+  --acc:#6c63ff;--accL:#8b83ff;--ok:#00e676;--warn:#ffab40;--err:#ff5252;
+  --t1:#e8e8f0;--t2:#8888a0;--t3:#55556a;--bd:#2a2a40;
+  --g1:linear-gradient(135deg,#6c63ff,#e91e63);
+  --g2:linear-gradient(135deg,#00e676,#00bcd4);
+  --g3:linear-gradient(135deg,#ff6f00,#ff4081);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Inter',sans-serif;background:var(--bg0);color:var(--t1);min-height:100vh}
+.glow{position:fixed;width:400px;height:400px;border-radius:50%;filter:blur(150px);opacity:.12;pointer-events:none;z-index:0}
+.glow-1{top:-100px;left:-100px;background:#6c63ff}
+.glow-2{bottom:-100px;right:-100px;background:#e91e63}
+.wrap{max-width:1100px;margin:0 auto;padding:16px;position:relative;z-index:1}
+
+/* ─── buttons ─── */
+.btn{padding:10px 20px;border-radius:10px;border:1px solid var(--bd);background:var(--bg2);color:var(--t1);font-family:inherit;font-weight:600;font-size:.82rem;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--acc);background:var(--bg2h)}
+.btn-p{background:var(--acc);border-color:var(--acc)}.btn-p:hover{background:var(--accL)}
+.btn-d{border-color:var(--err);color:var(--err)}.btn-d:hover{background:rgba(255,82,82,.1)}
+.btn-s{padding:6px 12px;font-size:.75rem;border-radius:8px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* ─── setup ─── */
+.setup{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+.setup-card{background:var(--bg2);border:1px solid var(--bd);border-radius:20px;padding:36px;max-width:540px;width:100%;text-align:center}
+.setup-card h1{font-size:2rem;font-weight:900;background:var(--g1);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:6px}
+.setup-card .sub{color:var(--t2);margin-bottom:24px}
+.step{display:flex;gap:12px;text-align:left;padding:12px;background:var(--bg1);border-radius:10px;margin-bottom:12px;font-size:.82rem;line-height:1.6}
+.step b{color:var(--accL)}.step code{background:rgba(108,99,255,.15);padding:2px 6px;border-radius:4px;font-family:'JetBrains Mono',monospace;font-size:.78rem}
+.step .n{background:var(--acc);color:#fff;min-width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.78rem}
+.s-inp{width:100%;padding:13px 15px;background:var(--bg1);border:1px solid var(--bd);border-radius:10px;color:var(--t1);font-family:'JetBrains Mono',monospace;font-size:.88rem;margin-top:6px}
+.s-inp:focus{outline:none;border-color:var(--acc)}.s-inp::placeholder{color:var(--t3)}
+.s-err{color:var(--err);font-size:.78rem;margin-top:6px;display:none;text-align:left}
+.s-skip{margin-top:14px;font-size:.78rem;color:var(--t3)}
+.s-skip a{color:var(--accL);cursor:pointer;text-decoration:underline}
+.s-note{font-size:.72rem;color:var(--t3);margin-top:14px;padding:10px;background:var(--bg1);border-radius:8px;text-align:left;line-height:1.6}
+
+/* ─── sync bar ─── */
+.sync{display:flex;align-items:center;justify-content:space-between;background:var(--bg2);border:1px solid var(--bd);border-radius:10px;padding:8px 16px;margin-bottom:16px;font-size:.78rem;flex-wrap:wrap;gap:6px}
+.sync-s{display:flex;align-items:center;gap:7px}
+.dot{width:8px;height:8px;border-radius:50%}
+.dot-on{background:var(--ok);box-shadow:0 0 8px rgba(0,230,118,.3)}
+.dot-sync{background:var(--warn);animation:pls 1s infinite}
+.dot-off{background:var(--err)}.dot-no{background:var(--t3)}
+@keyframes pls{0%,100%{opacity:1}50%{opacity:.4}}
+.sync-a{display:flex;gap:6px;flex-wrap:wrap}
+
+/* ─── header ─── */
+.hdr{text-align:center;padding:24px 0 16px}
+.hdr h1{font-size:2.2rem;font-weight:900;letter-spacing:-1px;background:var(--g1);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hdr p{color:var(--t2);font-size:.9rem}
+
+/* ─── date nav ─── */
+.dnav{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:24px}
+.dnav button{background:var(--bg2);border:1px solid var(--bd);color:var(--t1);width:38px;height:38px;border-radius:10px;cursor:pointer;font-size:1.1rem;transition:.2s;display:flex;align-items:center;justify-content:center}
+.dnav button:hover{background:var(--acc);border-color:var(--acc)}
+.ddisp{font-size:1.1rem;font-weight:600;min-width:220px;text-align:center}
+.ddisp .dn{color:var(--accL);font-size:.82rem;font-weight:500}
+.tbtn{background:var(--acc)!important;border-color:var(--acc)!important;font-size:.72rem!important;width:auto!important;padding:0 12px!important;font-weight:600}
+
+/* ─── stats ─── */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+.sc{background:var(--bg2);border:1px solid var(--bd);border-radius:14px;padding:18px;text-align:center;transition:.3s;position:relative;overflow:hidden}
+.sc::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:14px 14px 0 0}
+.sc:nth-child(1)::before{background:var(--g1)}.sc:nth-child(2)::before{background:var(--g2)}
+.sc:nth-child(3)::before{background:var(--g3)}.sc:nth-child(4)::before{background:linear-gradient(135deg,#2196f3,#9c27b0)}
+.sc:hover{transform:translateY(-2px);border-color:var(--acc)}
+.sc .i{font-size:1.6rem;margin-bottom:6px}
+.sc .v{font-size:1.8rem;font-weight:800;font-family:'JetBrains Mono',monospace;margin-bottom:3px}
+.sc .l{color:var(--t2);font-size:.72rem;font-weight:500;text-transform:uppercase;letter-spacing:1px}
+
+/* ─── progress ─── */
+.prog{display:flex;align-items:center;justify-content:center;gap:36px;margin-bottom:24px;background:var(--bg2);border:1px solid var(--bd);border-radius:18px;padding:26px}
+.prw{position:relative;width:150px;height:150px}
+.prw svg{transform:rotate(-90deg)}
+.prb{fill:none;stroke:var(--bd);stroke-width:10}
+.prf{fill:none;stroke:url(#pg);stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset .8s cubic-bezier(.4,0,.2,1)}
+.prt{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center}
+.prt .p{font-size:2.2rem;font-weight:900;font-family:'JetBrains Mono',monospace;background:var(--g1);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.prt .pl{font-size:.72rem;color:var(--t2)}
+.prm{max-width:280px}.prm h3{font-size:1.2rem;margin-bottom:6px}.prm p{color:var(--t2);line-height:1.6;font-size:.9rem}
+
+/* ─── schedule ─── */
+.sched h2{font-size:1.3rem;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.sgrid{display:flex;flex-direction:column;gap:7px;margin-bottom:24px}
+.tc{display:flex;align-items:center;gap:14px;background:var(--bg2);border:1px solid var(--bd);border-radius:12px;padding:14px 18px;transition:.3s;cursor:pointer}
+.tc:hover{background:var(--bg2h);border-color:rgba(108,99,255,.3)}
+.tc.done{border-color:rgba(0,230,118,.3);background:rgba(0,230,118,.03)}
+.tc.done .tn{text-decoration:line-through;color:var(--t3)}
+.tt{font-family:'JetBrains Mono',monospace;font-size:.75rem;font-weight:600;color:var(--accL);min-width:100px;background:rgba(108,99,255,.1);padding:5px 10px;border-radius:7px;text-align:center}
+.ti{font-size:1.3rem}.tinf{flex:1}.tn{font-weight:600;font-size:.9rem;margin-bottom:1px}.td{color:var(--t2);font-size:.78rem}
+.tcat{font-size:.65rem;font-weight:600;padding:3px 9px;border-radius:18px;text-transform:uppercase;letter-spacing:.5px}
+.c-fit{background:rgba(255,87,34,.15);color:#ff7043}.c-dsa{background:rgba(33,150,243,.15);color:#42a5f5}
+.c-wrk{background:rgba(156,39,176,.15);color:#ce93d8}.c-eng{background:rgba(255,193,7,.15);color:#ffd54f}
+.c-soc{background:rgba(0,230,118,.15);color:#69f0ae}.c-tec{background:rgba(0,188,212,.15);color:#4dd0e1}
+.c-fin{background:rgba(255,167,38,.15);color:#ffb74d}.c-rea{background:rgba(233,30,99,.15);color:#f48fb1}
+.c-ai{background:rgba(103,58,183,.15);color:#b39ddb}.c-per{background:rgba(96,125,139,.15);color:#90a4ae}
+.cb{width:26px;height:26px;border:2px solid var(--bd);border-radius:7px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:.3s;flex-shrink:0}
+.cb:hover{border-color:var(--acc)}
+.cb.chk{background:var(--ok);border-color:var(--ok);animation:pop .3s cubic-bezier(.4,0,.2,1)}
+.cb.chk::after{content:'✓';color:#000;font-weight:800;font-size:.9rem}
+@keyframes pop{0%{transform:scale(.8)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
+.tc-actions{display:flex;gap:4px;opacity:0;transition:.2s}
+.tc:hover .tc-actions{opacity:1}
+.tc-ab{width:28px;height:28px;border-radius:6px;border:1px solid var(--bd);background:var(--bg1);color:var(--t2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.75rem;transition:.2s}
+.tc-ab:hover{border-color:var(--acc);color:var(--t1);background:var(--bg2h)}
+.tc-ab.del:hover{border-color:var(--err);color:var(--err)}
+
+/* ─── reflection ─── */
+.refl{background:var(--bg2);border:1px solid var(--bd);border-radius:18px;padding:26px;margin-bottom:24px}
+.refl h2{font-size:1.2rem;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.rg{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rb label{display:block;font-size:.82rem;font-weight:600;margin-bottom:6px;color:var(--t2)}
+.rb textarea{width:100%;min-height:90px;background:var(--bg1);border:1px solid var(--bd);border-radius:10px;padding:12px;color:var(--t1);font-family:inherit;font-size:.85rem;resize:vertical;transition:.2s;line-height:1.6}
+.rb textarea:focus{outline:none;border-color:var(--acc)}.rb textarea::placeholder{color:var(--t3)}
+
+/* ─── charts ─── */
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:24px}
+.cc{background:var(--bg2);border:1px solid var(--bd);border-radius:18px;padding:22px}
+.cc h3{font-size:1rem;margin-bottom:14px;display:flex;align-items:center;gap:7px}
+.cc canvas{max-height:240px}
+
+/* ─── streak ─── */
+.stk{background:var(--bg2);border:1px solid var(--bd);border-radius:18px;padding:26px;margin-bottom:24px}
+.stk h2{font-size:1.2rem;margin-bottom:18px;display:flex;align-items:center;gap:8px}
+.scal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;max-width:460px}
+.sdl{text-align:center;font-size:.65rem;color:var(--t3);font-weight:600;padding-bottom:4px}
+.sd{aspect-ratio:1;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:.6rem;font-weight:600;font-family:'JetBrains Mono',monospace;transition:.2s;cursor:default}
+.sd:hover{transform:scale(1.15);z-index:2}
+.sd-e{background:transparent}.sd-0{background:rgba(255,255,255,.03);color:var(--t3)}
+.sd-1{background:rgba(0,230,118,.15);color:#69f0ae}.sd-2{background:rgba(0,230,118,.35);color:#fff}
+.sd-3{background:rgba(0,230,118,.6);color:#fff}.sd-4{background:#00e676;color:#000;font-weight:800}
+
+.acts{display:flex;gap:10px;justify-content:center;margin-bottom:24px;flex-wrap:wrap}
+.badge{display:inline-block;padding:3px 10px;border-radius:18px;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-left:6px}
+.b-odd{background:rgba(233,30,99,.15);color:#f48fb1}.b-even{background:rgba(103,58,183,.15);color:#b39ddb}
+.quote{text-align:center;padding:18px;color:var(--t3);font-style:italic;font-size:.85rem;border-top:1px solid var(--bd);margin-top:16px}
+
+/* ─── modal ─── */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:200}
+.modal-bg.show{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--bd);border-radius:18px;padding:28px;max-width:500px;width:92%}
+.modal h3{margin-bottom:16px;font-size:1.1rem}
+.modal .fg{margin-bottom:14px}
+.modal label{display:block;font-size:.82rem;font-weight:600;margin-bottom:5px;color:var(--t2)}
+.modal input,.modal select{width:100%;padding:11px 14px;background:var(--bg1);border:1px solid var(--bd);border-radius:10px;color:var(--t1);font-family:inherit;font-size:.88rem}
+.modal input:focus,.modal select:focus{outline:none;border-color:var(--acc)}
+.modal select option{background:var(--bg1);color:var(--t1)}
+.modal .ma{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+.toast{position:fixed;bottom:24px;right:24px;background:var(--bg2);border:1px solid var(--ok);border-radius:10px;padding:12px 22px;color:var(--ok);font-weight:600;font-size:.85rem;transform:translateY(100px);opacity:0;transition:.4s cubic-bezier(.4,0,.2,1);z-index:300;max-width:380px;box-shadow:0 10px 40px rgba(0,230,118,.15)}
+.toast.show{transform:translateY(0);opacity:1}.toast.err{border-color:var(--err);color:var(--err);box-shadow:0 10px 40px rgba(255,82,82,.15)}
+
+@media(max-width:768px){
+  .stats{grid-template-columns:repeat(2,1fr)}.charts{grid-template-columns:1fr}
+  .rg{grid-template-columns:1fr}.prog{flex-direction:column;text-align:center}
+  .hdr h1{font-size:1.6rem}.sync{justify-content:center;text-align:center}
+  .tc-actions{opacity:1}
+}
+</style>
+</head>
+<body>
+<div class="glow glow-1"></div><div class="glow glow-2"></div>
+
+<!-- ═══ SETUP ═══ -->
+<div class="setup" id="setupScreen" style="display:none">
+<div class="setup-card">
+  <h1>🔥 Daily Grind Tracker</h1>
+  <p class="sub">One-time setup — connect GitHub Gist for free cloud sync</p>
+  <div class="step"><div class="n">1</div><div>Go to <b>GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic)</b><br>Direct: <code>github.com/settings/tokens</code></div></div>
+  <div class="step"><div class="n">2</div><div>Click <b>"Generate new token (classic)"</b><br>Name: <code>daily-tracker</code> · Expiration: <b>No expiration</b><br>Scope: check only <b>☑ gist</b></div></div>
+  <div class="step"><div class="n">3</div><div>Copy the token, paste below. Stored <b>only in your browser</b>.</div></div>
+  <div style="text-align:left;margin-bottom:12px">
+    <label style="font-weight:600;font-size:.88rem">🔑 GitHub Token</label>
+    <input class="s-inp" type="password" id="setupToken" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx">
+    <div class="s-err" id="setupErr"></div>
+  </div>
+  <button class="btn btn-p" id="connBtn" onclick="connectGist()" style="width:100%;justify-content:center;padding:14px">🔗 Connect & Start Tracking</button>
+  <p class="s-skip">No GitHub? <a onclick="startOffline()">Use offline mode</a> (data stays in browser only)</p>
+  <div class="s-note">🔒 Token stored only in your browser's localStorage. Used exclusively to read/write a <b>secret gist</b> on your GitHub. No server, no third party.</div>
+</div></div>
+
+<!-- ═══ MAIN APP ═══ -->
+<div class="wrap" id="mainApp" style="display:none">
+  <div class="hdr"><h1>🔥 Daily Grind Tracker</h1><p>Discipline is the bridge between goals and accomplishment</p></div>
+
+  <div class="sync" id="syncBar">
+    <div class="sync-s"><div class="dot" id="syncDot"></div><span id="syncTxt">...</span></div>
+    <div class="sync-a">
+      <button class="btn btn-s" onclick="syncNow()">🔄 Sync</button>
+      <button class="btn btn-s" onclick="showManage()">⚙️ Manage Habits</button>
+      <button class="btn btn-s" onclick="exportCSV()">📥 CSV</button>
+      <button class="btn btn-s btn-d" onclick="doDisconnect()">Disconnect</button>
+    </div>
+  </div>
+
+  <div class="dnav">
+    <button onclick="chgDate(-1)">←</button>
+    <div class="ddisp" id="dDisp"></div>
+    <button onclick="chgDate(1)">→</button>
+    <button class="tbtn" onclick="goToday()">TODAY</button>
+  </div>
+
+  <div class="stats">
+    <div class="sc"><div class="i">🔥</div><div class="v" id="sStreak">0</div><div class="l">Current Streak</div></div>
+    <div class="sc"><div class="i">🏆</div><div class="v" id="sBest">0</div><div class="l">Best Streak</div></div>
+    <div class="sc"><div class="i">📊</div><div class="v" id="sAvg">0%</div><div class="l">7-Day Average</div></div>
+    <div class="sc"><div class="i">✅</div><div class="v" id="sPerfect">0</div><div class="l">Perfect Days</div></div>
+  </div>
+
+  <div class="prog">
+    <div class="prw">
+      <svg width="150" height="150" viewBox="0 0 160 160"><defs><linearGradient id="pg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#6c63ff"/><stop offset="100%" style="stop-color:#e91e63"/></linearGradient></defs>
+      <circle class="prb" cx="80" cy="80" r="70"/><circle class="prf" id="pRing" cx="80" cy="80" r="70" stroke-dasharray="439.82" stroke-dashoffset="439.82"/></svg>
+      <div class="prt"><div class="p" id="pPct">0%</div><div class="pl">completed</div></div>
+    </div>
+    <div class="prm" id="pMsg"><h3>Let's go! 💪</h3><p>Check off tasks to build momentum.</p></div>
+  </div>
+
+  <div class="sched">
+    <h2>📋 Today's Schedule <span class="badge" id="dayBadge"></span>
+      <button class="btn btn-s" onclick="showAdd()" style="margin-left:auto">＋ Add Habit</button>
+    </h2>
+    <div class="sgrid" id="sGrid"></div>
+  </div>
+
+  <div class="refl">
+    <h2>📝 Daily Reflection</h2>
+    <div class="rg">
+      <div class="rb"><label>🌟 What went GREAT?</label><textarea id="rGood" placeholder="Wins, achievements..." oninput="saveRefl()"></textarea></div>
+      <div class="rb"><label>🎯 Needs IMPROVEMENT?</label><textarea id="rImp" placeholder="Areas to work on..." oninput="saveRefl()"></textarea></div>
+      <div class="rb"><label>💡 Insights / Learnings</label><textarea id="rIns" placeholder="New things learned..." oninput="saveRefl()"></textarea></div>
+      <div class="rb"><label>🚀 Tomorrow's Priority</label><textarea id="rTom" placeholder="Most important for tomorrow..." oninput="saveRefl()"></textarea></div>
+    </div>
+  </div>
+
+  <div class="charts">
+    <div class="cc"><h3>📈 Completion Trend (14 days)</h3><canvas id="cTrend"></canvas></div>
+    <div class="cc"><h3>🎯 Category Performance</h3><canvas id="cCat"></canvas></div>
+  </div>
+
+  <div class="stk"><h2>🗓️ Streak Calendar (35 days)</h2><div class="scal" id="sCal"></div></div>
+
+  <div class="acts">
+    <button class="btn btn-p" onclick="syncNow()">☁️ Sync to Cloud</button>
+    <button class="btn" onclick="exportCSV()">📥 Today's CSV</button>
+    <button class="btn" onclick="exportAllCSV()">📊 All Data CSV</button>
+    <button class="btn btn-d" onclick="resetDay()">🗑️ Reset Day</button>
+  </div>
+  <div class="quote" id="qBar"></div>
+</div>
+
+<!-- ═══ ADD/EDIT MODAL ═══ -->
+<div class="modal-bg" id="taskModal"><div class="modal">
+  <h3 id="tmTitle">Add New Habit</h3>
+  <div class="fg"><label>⏰ Time Slot</label><input id="tmTime" placeholder="e.g. 7:00 – 8:00"></div>
+  <div class="fg"><label>📝 Habit Name</label><input id="tmName" placeholder="e.g. Running + Exercise"></div>
+  <div class="fg"><label>📋 Details</label><input id="tmDetail" placeholder="e.g. 1 hour fitness routine"></div>
+  <div class="fg"><label>😀 Icon (emoji)</label><input id="tmIcon" placeholder="e.g. 🏃" maxlength="4"></div>
+  <div class="fg"><label>📂 Category</label>
+    <select id="tmCat">
+      <option value="fitness">🏋️ Fitness</option><option value="dsa">🧠 DSA</option>
+      <option value="tech">💻 Tech</option><option value="english">📖 English</option>
+      <option value="social">📞 Social</option><option value="finance">📈 Finance</option>
+      <option value="reading">📚 Reading</option><option value="ai">🤖 AI/ML</option>
+      <option value="personal">🌅 Personal</option><option value="work">💼 Work</option>
+    </select>
+  </div>
+  <div class="fg"><label>📅 Show On</label>
+    <select id="tmShow">
+      <option value="all">Every Day</option><option value="odd">ODD Days Only (System Design)</option>
+      <option value="even">EVEN Days Only (AI/ML)</option>
+    </select>
+  </div>
+  <div class="ma">
+    <button class="btn" onclick="closeModal('taskModal')">Cancel</button>
+    <button class="btn btn-p" id="tmSave" onclick="saveTask()">Save Habit</button>
+  </div>
+</div></div>
+
+<!-- ═══ MANAGE MODAL ═══ -->
+<div class="modal-bg" id="manageModal"><div class="modal" style="max-width:600px">
+  <h3>⚙️ Manage Habits</h3>
+  <p style="color:var(--t2);font-size:.82rem;margin-bottom:14px">Reorder by drag, edit or delete habits. Changes sync to cloud.</p>
+  <div id="mList" style="max-height:60vh;overflow-y:auto"></div>
+  <div class="ma">
+    <button class="btn" onclick="closeModal('manageModal')">Done</button>
+    <button class="btn btn-p" onclick="closeModal('manageModal');showAdd()">＋ Add New</button>
+  </div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ═══════════════════════════════════════
+   DEFAULT HABITS
+   ═══════════════════════════════════════ */
+const DEFAULT_HABITS = [
+  { id:'h_01',time:'7:00 – 8:00',name:'Running + Exercise',detail:'1 hour fitness routine',icon:'🏃',cat:'fitness',show:'all' },
+  { id:'h_02',time:'8:00 – 8:30',name:'DSA – Morning',detail:'Questions + Pattern recognition (30 min)',icon:'🧠',cat:'dsa',show:'all' },
+  { id:'h_03',time:'9:00 – 10:00',name:'Fresh Up + Other Work',detail:'Get ready, misc tasks',icon:'🚿',cat:'personal',show:'all' },
+  { id:'h_04',time:'10:00 – 6:00',name:'Office + Tech Reading',detail:'Tech reading (start from Go) + practice',icon:'💻',cat:'tech',show:'all' },
+  { id:'h_05',time:'6:00 – 7:00',name:'Fresh Up – Evening',detail:'Relax and recharge',icon:'🌅',cat:'personal',show:'all' },
+  { id:'h_06',time:'7:00 – 7:30',name:'English – Consumption',detail:'Read + Watch (30 min)',icon:'📖',cat:'english',show:'all' },
+  { id:'h_07',time:'7:30 – 7:45',name:'English – Production',detail:'Speak + Write (15 min)',icon:'🗣️',cat:'english',show:'all' },
+  { id:'h_08',time:'7:45 – 8:30',name:'Communication Practice',detail:'Practice speaking skills (45 min)',icon:'💬',cat:'english',show:'all' },
+  { id:'h_09',time:'8:30 – 9:30',name:'Walking + Dinner',detail:'Evening walk and meal',icon:'🚶',cat:'fitness',show:'all' },
+  { id:'h_10',time:'9:30 – 10:00',name:'Calls (3 minimum)',detail:'Home + relative + friend',icon:'📞',cat:'social',show:'all' },
+  { id:'h_11',time:'10:00 – 10:30',name:'DSA – Night',detail:'Problem solving (30 min)',icon:'🧮',cat:'dsa',show:'all' },
+  { id:'h_12',time:'10:30 – 12:00',name:'AI / ML Study',detail:'1.5 hours of AI learning',icon:'🤖',cat:'ai',show:'even' },
+  { id:'h_13',time:'10:30 – 12:00',name:'System Design',detail:'1.5 hours of system design',icon:'🏗️',cat:'tech',show:'odd' },
+  { id:'h_14',time:'12:00 – 12:30',name:'Share Market Learning',detail:'Learn investing basics slowly',icon:'📈',cat:'finance',show:'all' },
+  { id:'h_15',time:'12:30 – 1:00',name:'Book Reading',detail:'Read before sleep',icon:'📚',cat:'reading',show:'all' },
+];
+
+const CAT_CLASS = {fitness:'c-fit',dsa:'c-dsa',tech:'c-tec',english:'c-eng',social:'c-soc',finance:'c-fin',reading:'c-rea',ai:'c-ai',personal:'c-per',work:'c-wrk'};
+
+const QUOTES = [
+  '"The secret of getting ahead is getting started." – Mark Twain',
+  '"It does not matter how slowly you go as long as you do not stop." – Confucius',
+  '"Success is the sum of small efforts, repeated day in and day out." – Robert Collier',
+  '"Discipline is choosing between what you want now and what you want most."',
+  '"Hard work beats talent when talent doesn\'t work hard." – Tim Notke',
+  '"Your future is created by what you do today, not tomorrow." – Robert Kiyosaki',
+  '"Small daily improvements over time lead to stunning results." – Robin Sharma',
+  '"Don\'t count the days, make the days count." – Muhammad Ali',
+  '"Push yourself, because no one else is going to do it for you."',
+  '"Consistency is what transforms average into excellence."',
+  '"Wake up with determination, go to bed with satisfaction."',
+];
+
+/* ═══════════════════════════════════════
+   STATE
+   ═══════════════════════════════════════ */
+let curDate = new Date();
+let D = {};              // all cloud/local data: { _habits:[...], "2026-11-30":{tasks:{},refl:{}}, ... }
+let editingId = null;    // id of habit being edited, null = adding new
+let trendCh = null, catCh = null;
+let syncTimer = null;
+let isOffline = false;
+const GF = 'daily-tracker-data.json';
+
+/* ═══════════════════════════════════════
+   STORAGE
+   ═══════════════════════════════════════ */
+const tk = () => localStorage.getItem('gt');
+const gid = () => localStorage.getItem('gi');
+
+async function api(m, p, b) {
+  const o = { method: m, headers: { Authorization: `token ${tk()}`, Accept: 'application/vnd.github.v3+json' } };
+  if (b) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(b); }
+  const r = await fetch(`https://api.github.com${p}`, o);
+  if (!r.ok) { const e = await r.json().catch(()=>({})); throw new Error(e.message || `API ${r.status}`); }
+  return r.json();
+}
+
+async function findGist() {
+  const gs = await api('GET', '/gists?per_page=100');
+  return gs.find(g => g.files && g.files[GF]);
+}
+async function createGist() {
+  const g = await api('POST', '/gists', { description: '🔥 Daily Grind Tracker', public: false, files: { [GF]: { content: JSON.stringify({ _v: 1, _habits: DEFAULT_HABITS }) } } });
+  return g.id;
+}
+async function readGist() {
+  const g = await api('GET', `/gists/${gid()}`);
+  return JSON.parse(g.files[GF]?.content || '{}');
+}
+async function writeGist() {
+  await api('PATCH', `/gists/${gid()}`, { files: { [GF]: { content: JSON.stringify(D) } } });
+}
+
+/* ═══════════════════════════════════════
+   CONNECT / OFFLINE / DISCONNECT
+   ═══════════════════════════════════════ */
+async function connectGist() {
+  const t = document.getElementById('setupToken').value.trim();
+  const e = document.getElementById('setupErr');
+  const b = document.getElementById('connBtn');
+  if (!t) { e.textContent = 'Please paste your token.'; e.style.display = 'block'; return; }
+  b.disabled = true; b.textContent = '⏳ Connecting...'; e.style.display = 'none';
+  try {
+    localStorage.setItem('gt', t);
+    await api('GET', '/user');
+    let ex = await findGist();
+    if (ex) { localStorage.setItem('gi', ex.id); D = await readGist(); }
+    else { const id = await createGist(); localStorage.setItem('gi', id); D = { _v: 1, _habits: DEFAULT_HABITS }; }
+    if (!D._habits) D._habits = DEFAULT_HABITS;
+    isOffline = false;
+    showApp();
+    toast('✅ Connected! Data syncs to GitHub Gist.');
+  } catch (err) {
+    e.textContent = 'Failed: ' + err.message; e.style.display = 'block';
+    localStorage.removeItem('gt'); localStorage.removeItem('gi');
+  } finally { b.disabled = false; b.textContent = '🔗 Connect & Start Tracking'; }
+}
+
+function startOffline() {
+  isOffline = true;
+  const saved = localStorage.getItem('offlineData');
+  D = saved ? JSON.parse(saved) : { _v: 1, _habits: DEFAULT_HABITS };
+  if (!D._habits) D._habits = DEFAULT_HABITS;
+  showApp();
+  toast('📴 Offline mode — data stored in browser only.');
+}
+
+function doDisconnect() {
+  if (!confirm('Disconnect? Data stays safe on your Gist.')) return;
+  localStorage.removeItem('gt'); localStorage.removeItem('gi');
+  D = {}; isOffline = false;
+  document.getElementById('mainApp').style.display = 'none';
+  document.getElementById('setupScreen').style.display = 'flex';
+}
+
+/* ═══════════════════════════════════════
+   SYNC
+   ═══════════════════════════════════════ */
+function setSS(c, t) {
+  document.getElementById('syncDot').className = 'dot ' + c;
+  document.getElementById('syncTxt').textContent = t;
+}
+async function syncNow() {
+  if (isOffline) { localStorage.setItem('offlineData', JSON.stringify(D)); setSS('dot-no', 'Offline — saved locally'); return; }
+  if (!tk()) return;
+  setSS('dot-sync', 'Syncing...');
+  try { await writeGist(); setSS('dot-on', 'Synced ✓ ' + new Date().toLocaleTimeString()); }
+  catch (e) { setSS('dot-off', 'Sync failed'); toast('❌ ' + e.message, 1); }
+}
+async function pullCloud() {
+  if (isOffline || !tk()) return;
+  setSS('dot-sync', 'Pulling...');
+  try { const cd = await readGist(); D = merge(D, cd); setSS('dot-on', 'Synced ✓ ' + new Date().toLocaleTimeString()); render(); }
+  catch (e) { setSS('dot-off', 'Pull failed'); }
+}
+function dSync() { clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 2500); }
+function merge(a, b) {
+  const r = { ...a };
+  for (const k of Object.keys(b || {})) {
+    if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k])) r[k] = merge(r[k] || {}, b[k]);
+    else if (b[k] !== undefined) r[k] = b[k];
+  }
+  return r;
+}
+
+/* ═══════════════════════════════════════
+   HABITS CRUD
+   ═══════════════════════════════════════ */
+function habits() { return D._habits || DEFAULT_HABITS; }
+function habitsForDate(d) {
+  const odd = d.getDate() % 2 !== 0;
+  return habits().filter(h => h.show === 'all' || (h.show === 'odd' && odd) || (h.show === 'even' && !odd));
+}
+function genId() { return 'h_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+
+function showAdd() { editingId = null; document.getElementById('tmTitle').textContent = 'Add New Habit'; clearTaskForm(); openModal('taskModal'); }
+function showEdit(id) {
+  editingId = id;
+  const h = habits().find(x => x.id === id); if (!h) return;
+  document.getElementById('tmTitle').textContent = 'Edit Habit';
+  document.getElementById('tmTime').value = h.time;
+  document.getElementById('tmName').value = h.name;
+  document.getElementById('tmDetail').value = h.detail;
+  document.getElementById('tmIcon').value = h.icon;
+  document.getElementById('tmCat').value = h.cat;
+  document.getElementById('tmShow').value = h.show;
+  openModal('taskModal');
+}
+function clearTaskForm() { ['tmTime','tmName','tmDetail','tmIcon'].forEach(id => document.getElementById(id).value = ''); document.getElementById('tmCat').value = 'fitness'; document.getElementById('tmShow').value = 'all'; }
+
+function saveTask() {
+  const time = document.getElementById('tmTime').value.trim();
+  const name = document.getElementById('tmName').value.trim();
+  const detail = document.getElementById('tmDetail').value.trim();
+  const icon = document.getElementById('tmIcon').value.trim() || '📌';
+  const cat = document.getElementById('tmCat').value;
+  const show = document.getElementById('tmShow').value;
+  if (!name) { toast('❌ Habit name is required!', 1); return; }
+
+  if (editingId) {
+    const idx = habits().findIndex(h => h.id === editingId);
+    if (idx >= 0) D._habits[idx] = { ...D._habits[idx], time, name, detail, icon, cat, show };
+    toast('✏️ Habit updated!');
+  } else {
+    D._habits.push({ id: genId(), time: time || '—', name, detail, icon, cat, show });
+    toast('✅ Habit added!');
+  }
+  closeModal('taskModal');
+  dSync(); render();
+}
+
+function deleteHabit(id) {
+  const h = habits().find(x => x.id === id);
+  if (!confirm(`Delete "${h?.name}"? This won't remove past check-in data.`)) return;
+  D._habits = habits().filter(x => x.id !== id);
+  dSync(); render(); renderManageList();
+  toast('🗑️ Habit deleted.');
+}
+
+function moveHabit(id, dir) {
+  const arr = habits();
+  const idx = arr.findIndex(h => h.id === id);
+  const ni = idx + dir;
+  if (ni < 0 || ni >= arr.length) return;
+  [arr[idx], arr[ni]] = [arr[ni], arr[idx]];
+  D._habits = arr;
+  dSync(); renderManageList(); render();
+}
+
+function showManage() { renderManageList(); openModal('manageModal'); }
+function renderManageList() {
+  const el = document.getElementById('mList');
+  el.innerHTML = habits().map((h, i) => `
+    <div style="display:flex;align-items:center;gap:10px;padding:10px;background:var(--bg1);border-radius:10px;margin-bottom:6px">
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <button class="btn btn-s" onclick="moveHabit('${h.id}',-1)" ${i===0?'disabled':''}>↑</button>
+        <button class="btn btn-s" onclick="moveHabit('${h.id}',1)" ${i===habits().length-1?'disabled':''}>↓</button>
+      </div>
+      <span style="font-size:1.2rem">${h.icon}</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:600;font-size:.88rem">${h.name}</div>
+        <div style="font-size:.72rem;color:var(--t2)">${h.time} · ${h.cat} · ${h.show==='all'?'Daily':h.show==='odd'?'ODD':'EVEN'}</div>
+      </div>
+      <button class="btn btn-s" onclick="closeModal('manageModal');showEdit('${h.id}')">✏️</button>
+      <button class="btn btn-s btn-d" onclick="deleteHabit('${h.id}')">🗑️</button>
+    </div>
+  `).join('');
+}
+
+/* ═══════════════════════════════════════
+   DAY DATA
+   ═══════════════════════════════════════ */
+function dk(d) { return d.toISOString().split('T')[0]; }
+function dd(d) { return D[dk(d)] || { tasks: {}, refl: { g: '', i: '', n: '', t: '' } }; }
+function sd(d, v) { D[dk(d)] = v; dSync(); }
+
+/* ═══════════════════════════════════════
+   RENDER
+   ═══════════════════════════════════════ */
+function showApp() {
+  document.getElementById('setupScreen').style.display = 'none';
+  document.getElementById('mainApp').style.display = 'block';
+  if (isOffline) {
+    document.getElementById('syncBar').style.display = 'flex';
+    setSS('dot-no', 'Offline mode — browser storage only');
+  }
+  render(); if (!isOffline) pullCloud();
+}
+
+function render() {
+  // date
+  const opts = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+  const isT = dk(curDate) === dk(new Date());
+  document.getElementById('dDisp').innerHTML = `<div class="dn">${isT ? '✨ TODAY' : curDate.toLocaleDateString('en',{weekday:'long'})}</div><div>${curDate.toLocaleDateString('en',opts)}</div>`;
+  const badge = document.getElementById('dayBadge');
+  const odd = curDate.getDate() % 2 !== 0;
+  badge.textContent = odd ? 'ODD → System Design' : 'EVEN → AI/ML';
+  badge.className = 'badge ' + (odd ? 'b-odd' : 'b-even');
+
+  renderSched(); updProg(); renderRefl(); renderCharts(); renderStreak(); calcStats();
+  document.getElementById('qBar').textContent = QUOTES[Math.floor(Math.random()*QUOTES.length)];
+}
+
+function renderSched() {
+  const g = document.getElementById('sGrid');
+  const ts = habitsForDate(curDate);
+  const data = dd(curDate);
+  g.innerHTML = ts.map(h => `
+    <div class="tc ${data.tasks[h.id]?'done':''}" onclick="togTask('${h.id}')">
+      <div class="cb ${data.tasks[h.id]?'chk':''}"></div>
+      <div class="tt">${h.time}</div>
+      <div class="ti">${h.icon}</div>
+      <div class="tinf"><div class="tn">${h.name}</div><div class="td">${h.detail}</div></div>
+      <span class="tcat ${CAT_CLASS[h.cat]||'c-per'}">${h.cat}</span>
+      <div class="tc-actions">
+        <button class="tc-ab" onclick="event.stopPropagation();showEdit('${h.id}')" title="Edit">✏️</button>
+        <button class="tc-ab del" onclick="event.stopPropagation();deleteHabit('${h.id}')" title="Delete">🗑️</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function togTask(id) {
+  const data = dd(curDate);
+  data.tasks[id] = !data.tasks[id];
+  sd(curDate, data); render();
+}
+
+function updProg() {
+  const ts = habitsForDate(curDate), data = dd(curDate);
+  const done = ts.filter(t => data.tasks[t.id]).length;
+  const pct = ts.length ? Math.round(done / ts.length * 100) : 0;
+  const circ = 2 * Math.PI * 70;
+  document.getElementById('pRing').style.strokeDashoffset = circ - (pct/100)*circ;
+  document.getElementById('pPct').textContent = pct + '%';
+  let m;
+  if (pct===100) m = {h:'PERFECT DAY! 🏆🔥',p:'You crushed every task!'};
+  else if (pct>=85) m = {h:'Almost Perfect! 🌟',p:'Incredible work! Just a tiny push more!'};
+  else if (pct>=70) m = {h:'Great Progress! 💪',p:'Solid day — real momentum building!'};
+  else if (pct>=50) m = {h:'Halfway There! ⚡',p:'Good effort! Keep pushing!'};
+  else if (pct>=25) m = {h:'Getting Started 🚀',p:'Every checked task brings you closer!'};
+  else m = {h:"Let's go! 💪",p:'Start checking off tasks — small wins count!'};
+  document.getElementById('pMsg').innerHTML = `<h3>${m.h}</h3><p>${m.p}</p>`;
+}
+
+function renderRefl() {
+  const data = dd(curDate);
+  document.getElementById('rGood').value = data.refl?.g || '';
+  document.getElementById('rImp').value = data.refl?.i || '';
+  document.getElementById('rIns').value = data.refl?.n || '';
+  document.getElementById('rTom').value = data.refl?.t || '';
+}
+function saveRefl() {
+  const data = dd(curDate);
+  data.refl = { g: document.getElementById('rGood').value, i: document.getElementById('rImp').value, n: document.getElementById('rIns').value, t: document.getElementById('rTom').value };
+  sd(curDate, data);
+}
+
+function calcStats() {
+  const today = new Date();
+  let cur = 0, best = 0, tmp = 0, perf = 0, l7 = [];
+  for (let i = 0; i < 365; i++) {
+    const d = new Date(today); d.setDate(d.getDate()-i);
+    const ts = habitsForDate(d), data = dd(d);
+    const done = ts.filter(t=>data.tasks[t.id]).length;
+    const pct = ts.length ? Math.round(done/ts.length*100) : 0;
+    if (i<7) l7.push(pct);
+    if (pct===100) perf++;
+    if (pct>=70) { tmp++; best=Math.max(best,tmp); if(i===cur) cur=tmp; }
+    else { if(i>0) tmp=0; if(i===0&&pct<70) cur=0; }
+  }
+  document.getElementById('sStreak').textContent = cur;
+  document.getElementById('sBest').textContent = best;
+  document.getElementById('sAvg').textContent = (l7.length ? Math.round(l7.reduce((a,b)=>a+b,0)/l7.length) : 0)+'%';
+  document.getElementById('sPerfect').textContent = perf;
+}
+
+function renderCharts() {
+  const labels=[],vals=[],catT={},catD={};
+  for (let i=13;i>=0;i--) {
+    const d=new Date(curDate); d.setDate(d.getDate()-i);
+    const ts=habitsForDate(d),data=dd(d);
+    const done=ts.filter(t=>data.tasks[t.id]).length;
+    const pct=ts.length?Math.round(done/ts.length*100):0;
+    labels.push(d.toLocaleDateString('en',{month:'short',day:'numeric'})); vals.push(pct);
+    ts.forEach(t=>{if(!catT[t.cat]){catT[t.cat]=0;catD[t.cat]=0}catT[t.cat]++;if(data.tasks[t.id])catD[t.cat]++});
+  }
+  if(trendCh)trendCh.destroy();
+  const ctx=document.getElementById('cTrend').getContext('2d');
+  const gr=ctx.createLinearGradient(0,0,0,240);gr.addColorStop(0,'rgba(108,99,255,.3)');gr.addColorStop(1,'rgba(108,99,255,0)');
+  trendCh=new Chart(ctx,{type:'line',data:{labels,datasets:[{label:'%',data:vals,borderColor:'#6c63ff',backgroundColor:gr,fill:true,tension:.4,pointBackgroundColor:'#6c63ff',pointBorderColor:'#fff',pointBorderWidth:2,pointRadius:3}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{min:0,max:100,ticks:{color:'#8888a0',callback:v=>v+'%'},grid:{color:'rgba(255,255,255,.04)'}},x:{ticks:{color:'#8888a0',maxRotation:45},grid:{display:false}}}}});
+
+  const cl=Object.keys(catT),cp=cl.map(c=>catT[c]?Math.round(catD[c]/catT[c]*100):0);
+  const cc=['#ff7043','#42a5f5','#4dd0e1','#ffd54f','#69f0ae','#ffb74d','#f48fb1','#b39ddb','#90a4ae','#ce93d8'];
+  if(catCh)catCh.destroy();
+  catCh=new Chart(document.getElementById('cCat'),{type:'doughnut',data:{labels:cl.map(c=>c[0].toUpperCase()+c.slice(1)),datasets:[{data:cp,backgroundColor:cc.slice(0,cl.length),borderWidth:0}]},options:{responsive:true,plugins:{legend:{position:'right',labels:{color:'#e8e8f0',padding:10,usePointStyle:true,pointStyle:'circle'}},tooltip:{callbacks:{label:c=>c.label+': '+c.parsed+'%'}}}}});
+}
+
+function renderStreak() {
+  const cal=document.getElementById('sCal');
+  const days=['S','M','T','W','T','F','S'];
+  let h=days.map(d=>`<div class="sdl">${d}</div>`).join('');
+  const st=new Date(curDate); st.setDate(st.getDate()-34);
+  for(let i=0;i<st.getDay();i++) h+='<div class="sd sd-e"></div>';
+  for(let i=0;i<35;i++){
+    const d=new Date(st);d.setDate(d.getDate()+i);
+    const ts=habitsForDate(d),data=dd(d);
+    const done=ts.filter(t=>data.tasks[t.id]).length;
+    const pct=ts.length?Math.round(done/ts.length*100):0;
+    let c='sd-0';if(pct>=100)c='sd-4';else if(pct>=70)c='sd-3';else if(pct>=40)c='sd-2';else if(pct>0)c='sd-1';
+    h+=`<div class="sd ${c}" title="${d.toLocaleDateString('en',{month:'short',day:'numeric'})}: ${pct}%">${d.getDate()}</div>`;
+  }
+  cal.innerHTML=h;
+}
+
+/* ═══════════════════════════════════════
+   EXPORT
+   ═══════════════════════════════════════ */
+function exportCSV() {
+  const ts=habitsForDate(curDate),data=dd(curDate);
+  let csv='Time,Habit,Category,Status\n';
+  ts.forEach(t=>{csv+=`"${t.time}","${t.name}","${t.cat}","${data.tasks[t.id]?'Done':'Not Done'}"\n`});
+  const done=ts.filter(t=>data.tasks[t.id]).length;
+  csv+=`\nCompletion,${ts.length?Math.round(done/ts.length*100):0}%,,\n`;
+  csv+=`\nGreat,"${esc(data.refl?.g)}",,\nImprove,"${esc(data.refl?.i)}",,\nInsights,"${esc(data.refl?.n)}",,\nTomorrow,"${esc(data.refl?.t)}",,\n`;
+  dl(csv,`tracker-${dk(curDate)}.csv`);
+}
+function exportAllCSV() {
+  let csv='Date,Day,Habit,Time,Category,Status,Completion%,Great,Improve,Insights,Tomorrow\n';
+  const keys=Object.keys(D).filter(k=>k.match(/^\d{4}-\d{2}-\d{2}$/)).sort();
+  keys.forEach(k=>{
+    const d=new Date(k+'T12:00:00'),data=D[k]||{tasks:{},refl:{}},ts=habitsForDate(d);
+    const done=ts.filter(t=>data.tasks[t.id]).length;
+    const pct=ts.length?Math.round(done/ts.length*100):0;
+    ts.forEach((t,i)=>{
+      csv+=`"${k}","${d.toLocaleDateString('en',{weekday:'long'})}","${t.name}","${t.time}","${t.cat}","${data.tasks[t.id]?'Done':'Not Done'}","${i===0?pct+'%':''}","${i===0?esc(data.refl?.g):''}","${i===0?esc(data.refl?.i):''}","${i===0?esc(data.refl?.n):''}","${i===0?esc(data.refl?.t):''}"\n`;
+    });
+  });
+  dl(csv,'tracker-all-data.csv');
+}
+function esc(s){return(s||'').replace(/"/g,'""')}
+function dl(c,f){const b=new Blob([c],{type:'text/csv'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=f;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(u);toast('📥 Exported: '+f)}
+
+function resetDay() {
+  if(!confirm('Reset all tasks & notes for this day?')) return;
+  delete D[dk(curDate)]; dSync(); render(); toast('🗑️ Day reset.');
+}
+
+/* ═══════════════════════════════════════
+   UI HELPERS
+   ═══════════════════════════════════════ */
+function chgDate(n){curDate.setDate(curDate.getDate()+n);render()}
+function goToday(){curDate=new Date();render()}
+function openModal(id){document.getElementById(id).classList.add('show')}
+function closeModal(id){document.getElementById(id).classList.remove('show')}
+function toast(m,e){const t=document.getElementById('toast');t.textContent=m;t.className='toast show'+(e?' err':'');setTimeout(()=>t.className='toast',3000)}
+
+document.querySelectorAll('.modal-bg').forEach(el=>el.addEventListener('click',function(e){if(e.target===this)this.classList.remove('show')}));
+
+/* ═══════════════════════════════════════
+   BOOT
+   ═══════════════════════════════════════ */
+(function boot() {
+  if (tk() && gid()) {
+    D = { _v: 1, _habits: DEFAULT_HABITS };
+    isOffline = false;
+    showApp();
+  } else if (localStorage.getItem('offlineData')) {
+    startOffline();
+  } else {
+    document.getElementById('setupScreen').style.display = 'flex';
+  }
+})();
+</script>
+</body>
+</html>
